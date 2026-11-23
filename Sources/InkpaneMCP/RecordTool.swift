@@ -27,7 +27,7 @@ extension ToolCatalog {
                 finishes it and returns the file path and duration (optionally also a GIF); \
                 "status" says whether a recording is running. Recordings stop by themselves after \
                 max_duration_seconds. On macOS 15+ the video can have sound (microphone, \
-                system_audio). \(appNote)
+                system_audio). \(appNote) \(allowanceNote)
                 """,
             inputSchema: .object([
                 "type": "object",

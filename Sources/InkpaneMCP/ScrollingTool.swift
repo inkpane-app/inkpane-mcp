@@ -26,7 +26,7 @@ extension ToolCatalog {
                 and can take over or cancel by touching the mouse or trackpad. Returns the image in \
                 slices from top to bottom (slice_width wide, overlapping a little) plus the saved \
                 full-size file path; include_ocr adds the page's text, which is often all you need. \
-                Needs Inkpane Pro and Accessibility permission for Inkpane. \(privacyNote) \(appNote)
+                Needs Accessibility permission for Inkpane. \(privacyNote) \(appNote) \(allowanceNote)
                 """,
             inputSchema: .object([
                 "type": "object",

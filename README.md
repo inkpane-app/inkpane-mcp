@@ -188,7 +188,7 @@ Recognize text on-device with Apple Vision. Choose **one** target: `display`, `w
 |---|---|---|---|
 | *target* | see above | main display | |
 | `image_path` | string | | OCR a local image file instead of the screen. `~` is expanded. |
-| `languages` | string[] | `["zh-Hans", "en-US"]` | Vision language codes in priority order. |
+| `languages` | string[] | `["zh-Hans", "en-US"]` | Vision language codes in priority order. When a Chinese, Japanese or Korean language comes first, lines with no CJK characters are read again with the other languages (the CJK models misspell some English words). |
 | `recognition_level` | `accurate` \| `fast` | `accurate` | |
 | `min_confidence` | number 0–1 | `0` | Drop lines below this confidence. |
 | `include_boxes` | boolean | `true` | Return per-line boxes as JSON. |
@@ -199,7 +199,7 @@ The result contains the recognized text (one line per row) and, as JSON, each li
 
 ### `annotate_screen`
 
-*Needs the Inkpane app.* Draws marks on the user's screen in a click-through overlay and returns their ids. Marks fade out after `ttl_seconds`.
+*Needs the Inkpane app; counts toward the free version's [daily allowance](#daily-allowance).* Draws marks on the user's screen in a click-through overlay and returns their ids. Marks fade out after `ttl_seconds`.
 
 | Argument | Type | Default | |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Spotlights combine: several of them leave several clear areas in one dim layer (
 
 ### `wait_for_user_annotation`
 
-*Needs the Inkpane app.* The reverse channel: shows the user a banner with your `prompt` and waits while they drag a rectangle (or draw a freehand outline) on screen. Return or **Send** confirms; Esc or **Cancel** cancels. R and F switch between rectangle and freehand.
+*Needs the Inkpane app; counts toward the free version's [daily allowance](#daily-allowance).* The reverse channel: shows the user a banner with your `prompt` and waits while they drag a rectangle (or draw a freehand outline) on screen. Return or **Send** confirms; Esc or **Cancel** cancels. R and F switch between rectangle and freehand.
 
 | Argument | Type | Default | |
 |---|---|---|---|
@@ -269,7 +269,7 @@ MCP clients have their own tool-call timeouts. Keep `timeout_seconds` below your
 
 ### `record_action`
 
-*Needs the Inkpane app.* Records the user's screen to an MP4 (H.264, or HEVC above 4096 pixels) in the app's captures folder, for bug reports and demos. Your `annotate_screen` marks and the user's own drawings are recorded ("burned in"); Inkpane's toolbar and recording controls are not. While recording, the app shows its recording panel (timer, pause, draw, stop), so the user always knows and can stop it. The recording also appears in the app's Library.
+*Needs the Inkpane app; starting a recording counts toward the free version's [daily allowance](#daily-allowance).* Records the user's screen to an MP4 (H.264, or HEVC above 4096 pixels) in the app's captures folder, for bug reports and demos. Your `annotate_screen` marks and the user's own drawings are recorded ("burned in"); Inkpane's toolbar and recording controls are not. While recording, the app shows its recording panel (timer, pause, draw, stop), so the user always knows and can stop it. The recording also appears in the app's Library.
 
 | Argument | Type | Default | |
 |---|---|---|---|
@@ -293,7 +293,7 @@ MCP clients have their own tool-call timeouts. Keep `timeout_seconds` below your
 
 ### `capture_scrolling`
 
-*Needs the Inkpane app, Inkpane Pro and Accessibility permission for the app.* Captures a window or region that scrolls (a long web page, chat, document or list) as one long image. The app scrolls it automatically from where it is now to the end (it only scrolls down, so scroll the content to the starting point first) and stitches the frames, with its usual scrolling-capture border and controls on screen. The user confirms every call in a prompt, and can take over by touching the mouse or trackpad (then the capture ends when they click Done) or cancel it. With a window, the app brings it to the front and captures the scrolling area at its centre when Accessibility finds one (a list or page without the window's sidebar and toolbar), otherwise the whole window. Excluded apps' windows are left out of the frames, and the user's redaction settings are applied to the whole image.
+*Needs the Inkpane app and Accessibility permission for the app; counts toward the free version's [daily allowance](#daily-allowance).* Captures a window or region that scrolls (a long web page, chat, document or list) as one long image. The app scrolls it automatically from where it is now to the end (it only scrolls down, so scroll the content to the starting point first) and stitches the frames, with its usual scrolling-capture border and controls on screen. The user confirms every call in a prompt, and can take over by touching the mouse or trackpad (then the capture ends when they click Done) or cancel it. With a window, the app brings it to the front and captures the scrolling area at its centre when Accessibility finds one (a list or page without the window's sidebar and toolbar), otherwise the whole window. Excluded apps' windows are left out of the frames, and the user's redaction settings are applied to the whole image.
 
 | Argument | Type | Default | |
 |---|---|---|---|
@@ -308,6 +308,10 @@ MCP clients have their own tool-call timeouts. Keep `timeout_seconds` below your
 | `max_duration_seconds` | number | `90` | Stop scrolling after this long (5–300) and return what was captured. |
 
 The image is returned in slices from top to bottom, at most 1568 pixels tall each and overlapping by about 48 pixels, because one image of a long page would be scaled down until its text is unreadable; the full-size PNG is saved in the output folder. The JSON has `path`, `frame` (the scrolled area), `scale`, `pixel_width`/`pixel_height`, `window`, `ended_by` (`bottom`, `limit`, `timeout`, `unsupported` when the app didn't scroll for synthetic events and the image is only what was visible, `user`, or `lost` when the stitching lost its place and couldn't find it again, so the image stops there), `slices` (each slice's `y` and `height` in the full image's pixels), `privacy` and `note` (for example when the stitching lost its place because the content changed while scrolling, so the end is missing). It fails with `denied` when the user says no or cancels, and with an explanation when Accessibility is missing (the app then asks the user for it) or the app is too old.
+
+### Daily allowance
+
+In the Inkpane app's free version, `annotate_screen`, `wait_for_user_annotation`, `record_action` (starting a recording; stopping it never counts) and `capture_scrolling` share 10 calls a day, counted by the user's local date. Calls that fail, or that the user cancels or lets time out, are given back. Once they are used up the app answers with error code `pro_required` and a message saying why and when they reset; the screen tools (captures, OCR, windows, UI tree, `clear_annotations`) keep working. Inkpane Pro has no limit. Nothing the app returns to an agent carries a watermark.
 
 ### When the app isn't running
 
@@ -445,7 +449,9 @@ import InkpaneKit
 
 let windows = WindowList.windows()
 let capture = try await ScreenCapturer().capture(.app("Safari", titleContains: nil))
-let text = try TextRecognizer().recognize(capture.image, captureFrame: capture.frame)
+// OCR runs on `OCRQueue` (its own threads, two at a time); the blocking overload is for
+// non-async code only, since Vision can deadlock Swift's cooperative pool.
+let text = try await TextRecognizer().recognize(capture.image, captureFrame: capture.frame)
 for line in text.lines { print(line.text, line.screenBox ?? line.pixelBox) }
 
 // What changed, and the Accessibility tree (needs Accessibility permission):

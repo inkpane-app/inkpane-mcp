@@ -102,14 +102,14 @@ extension InkpaneTools {
         var capturer = self.capturer
         capturer.exclusions = policy.exclusions
         let capture = try await capturer.capture(target)
-        return try PrivacyFilter.apply(to: capture, policy: policy, ocr: ocr, excludedApps: capture.excludedApps)
+        return try await PrivacyFilter.apply(to: capture, policy: policy, ocr: ocr, excludedApps: capture.excludedApps)
     }
 
     /// Without the app: the capturer's own exclusions (from `INKPANE_MCP_EXCLUDE_APPS`), no
     /// redaction.
     func captureStandalone(_ target: CaptureTarget, ocr: TextRecognizer?) async throws -> ObtainedCapture {
         let capture = try await capturer.capture(target)
-        let text = try ocr?.recognize(capture.image, captureFrame: capture.frame)
+        let text = try await ocr?.recognize(capture.image, captureFrame: capture.frame)
         let privacy = capture.excludedApps.isEmpty ? nil : PrivacyReport(excludedApps: capture.excludedApps)
         return ObtainedCapture(capture: capture, ocr: text, privacy: privacy, note: nil)
     }

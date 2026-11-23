@@ -92,7 +92,7 @@ public enum ToolCatalog {
                     "image_path": string("Path to a local image file to OCR instead of capturing the screen."),
                     "languages": .object([
                         "type": "array", "items": .object(["type": "string"]),
-                        "description": "Vision language codes in priority order. Default [\"zh-Hans\", \"en-US\"].",
+                        "description": "Vision language codes in priority order. Default [\"zh-Hans\", \"en-US\"]. When a CJK language comes first, lines without CJK characters are re-read with the other languages.",
                     ]),
                     "recognition_level": .object([
                         "type": "string", "enum": ["accurate", "fast"], "description": "Default accurate.",

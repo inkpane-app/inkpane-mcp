@@ -145,7 +145,7 @@ public struct InkpaneTools: Sendable {
                 let scaled = try ImageUtilities.downscale(image, maxDimension: request.maxDimension)
                 imageContent = Self.image(try ImageUtilities.pngData(scaled))
             }
-            result = try request.recognizer.recognize(image, captureFrame: nil)
+            result = try await request.recognizer.recognize(image, captureFrame: nil)
         case .capture(let target):
             let obtained = try await obtainCapture(target, ocr: request.recognizer, tool: ToolCatalog.readScreenOCR)
             let (metadata, content) = try saveAndPrepare(obtained, maxDimension: request.maxDimension, includeImage: request.includeImage)
@@ -155,7 +155,11 @@ public struct InkpaneTools: Sendable {
             imageContent = content
             privacy = obtained.privacy
             note = obtained.note
-            result = try obtained.ocr ?? request.recognizer.recognize(obtained.capture.image, captureFrame: frame)
+            if let ocr = obtained.ocr {
+                result = ocr
+            } else {
+                result = try await request.recognizer.recognize(obtained.capture.image, captureFrame: frame)
+            }
         }
 
         let lines = result.lines.map {

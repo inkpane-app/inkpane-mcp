@@ -80,7 +80,9 @@ public enum PrivacyFilter {
     }
 
     /// Runs OCR when `ocr` is given or the policy needs it, blacks out what the policy asks
-    /// for, and redacts the OCR text the same way.
+    /// for, and redacts the OCR text the same way. Blocks; from `async` code use the `async`
+    /// overload, which runs on `OCRQueue`.
+    @available(*, noasync, message: "Use the async overload or OCRQueue.run: blocking Vision calls on Swift's cooperative pool can deadlock")
     public static func apply(
         to capture: Capture, policy: CapturePolicy, ocr: TextRecognizer?, excludedApps: [String] = []
     ) throws -> Output {
@@ -94,7 +96,9 @@ public enum PrivacyFilter {
     }
 
     /// The same with an injectable recognizer. Run it without a confidence threshold so that
-    /// nothing escapes redaction; `minimumConfidence` filters the returned lines.
+    /// nothing escapes redaction; `minimumConfidence` filters the returned lines. Blocks while
+    /// `recognize` runs: from `async` code, call it inside `OCRQueue.run`.
+    @available(*, noasync, message: "Call it inside OCRQueue.run: blocking Vision calls on Swift's cooperative pool can deadlock")
     public static func apply(
         to capture: Capture, policy: CapturePolicy, wantsOCR: Bool, excludedApps: [String] = [], minimumConfidence: Double = 0,
         recognize: (CGImage, Rect?, ((String) -> [Range<String.Index>])?) throws -> (result: OCRResult, located: [[Rect]])

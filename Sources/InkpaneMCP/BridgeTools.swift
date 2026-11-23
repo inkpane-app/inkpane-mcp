@@ -15,6 +15,9 @@ extension ToolCatalog {
     public static let bridgeToolNames: Set<String> = [annotateScreen, clearAnnotations, waitForUserAnnotation, recordAction, captureScrolling]
 
     static let appNote = "Needs the Inkpane menu bar app to be running."
+    /// The app's free version meters these four tools (the app enforces it and says so in its
+    /// error); with Inkpane Pro there's no limit.
+    static let allowanceNote = "In Inkpane's free version, annotate_screen, wait_for_user_annotation, record_action (starting) and capture_scrolling share 10 calls a day; calls that fail or are cancelled don't count."
 
     private static func schema(_ type: String, _ description: String, extra: [String: Value] = [:]) -> Value {
         var schema: [String: Value] = ["type": .string(type), "description": .string(description)]
@@ -34,7 +37,7 @@ extension ToolCatalog {
                 With window_id (from list_windows), the marks stick to that window: coordinates are \
                 relative to the top-left corner of its frame, and the marks follow it when it moves, \
                 hide while it is minimized, on another Space or covered, and go when it closes. \
-                Returns the annotation ids. \(appNote)
+                Returns the annotation ids. \(appNote) \(allowanceNote)
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -99,7 +102,7 @@ extension ToolCatalog {
                 (Esc cancels). Returns the region's bounding box in global screen points, a \
                 screenshot of the region and the text recognized in it. Returns status \
                 "cancelled" or "timed_out" when the user doesn't answer. Blocks for up to \
-                timeout_seconds. \(appNote)
+                timeout_seconds. \(appNote) \(allowanceNote)
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -408,7 +411,7 @@ extension InkpaneTools {
                     result.privacy = filtered.report
                 } else {
                     capture = try await capturer.capture(.region(region.bbox))
-                    if wantsOCR { ocr = try recognizer.recognize(capture.image, captureFrame: capture.frame) }
+                    if wantsOCR { ocr = try await recognizer.recognize(capture.image, captureFrame: capture.frame) }
                 }
                 image = capture.image
                 frame = capture.frame
