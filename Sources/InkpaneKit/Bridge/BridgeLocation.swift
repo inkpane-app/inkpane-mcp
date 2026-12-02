@@ -39,6 +39,11 @@ public struct BridgeLocation: Sendable, Equatable, CustomStringConvertible {
         return identifier
     }
 
+    /// Whether this process is the `inkpane-mcp` inside an Inkpane app (or the app itself).
+    public static var runsInsideApp: Bool {
+        hostAppBundleIdentifier(bundleURL: Bundle.main.bundleURL, executableURL: Bundle.main.executableURL) != nil
+    }
+
     public static let socketFileName = "agent.sock"
     public static let tokenFileName = "agent.token"
     public static let environmentKey = "INKPANE_APP_DIR"

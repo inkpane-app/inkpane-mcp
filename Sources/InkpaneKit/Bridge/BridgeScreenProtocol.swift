@@ -75,7 +75,23 @@ public struct AuthorizeParams: Codable, Sendable, Equatable {
 
 public struct AuthorizeResult: Codable, Sendable, Equatable {
     public var decision: AuthorizationDecision
-    public init(decision: AuthorizationDecision) { self.decision = decision }
+    /// With `denied`: the app didn't ask the user this time, because a prompt was denied or
+    /// left unanswered a moment ago, and asking works again after this many seconds. Absent
+    /// when the user answered, and from apps that don't send it.
+    public var retryAfter: Int?
+
+    public init(decision: AuthorizationDecision, retryAfter: Int? = nil) {
+        self.decision = decision
+        self.retryAfter = retryAfter
+    }
+
+    /// The error for a tool call when `decision` isn't an allowing one.
+    public var refusal: BridgeErrorPayload {
+        guard let retryAfter else { return BridgeErrorPayload(.denied, "The user did not allow this agent to use Inkpane.") }
+        return BridgeErrorPayload(
+            .denied,
+            "Inkpane did not ask the user this time: its permission prompt was denied or left unanswered a moment ago. Try again in \(max(1, retryAfter)) seconds.")
+    }
 }
 
 // MARK: - capture

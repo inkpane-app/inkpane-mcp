@@ -401,9 +401,10 @@ MCP prompts are ready-made instructions a client can offer as commands (in Claud
 - The result says what was hidden, for example *"Privacy: windows of Slack were left out (excluded by the user); 1 email address(es) blacked out."*
 - If the app itself can't capture (it lacks Screen Recording permission), it answers with its privacy rules and `inkpane-mcp` captures in its own process **under those rules**: same exclusions, same redaction. The result's `note` says so. `get_ui_tree` works the same way when the app lacks Accessibility permission.
 - A refusal is final. When you deny an agent, or it asks for an excluded app, `inkpane-mcp` returns the error; it never falls back to capturing by itself.
+- Image files an agent names (`read_screen_ocr`'s `image_path`, `diff_screenshots`' paths) are read only for an agent the app allows, and never from the app's own folder: library captures come through `screen://assets/{id}`, which applies the exclusion list.
 - **No app (nothing listens on the socket), or an older app** that doesn't know these requests: `inkpane-mcp` captures by itself exactly as without the app. No prompt, no exclusion list (unless you set `INKPANE_MCP_EXCLUDE_APPS`), no redaction, no indicator.
 
-To make sure the app's protections always apply, start the server with **`--require-app`** (or set `INKPANE_MCP_REQUIRE_APP=1`). Screen reads then fail with an explanation whenever the app isn't running:
+To make sure the app's protections always apply, start the server with **`--require-app`** (or set `INKPANE_MCP_REQUIRE_APP=1`). Screen reads then fail with an explanation whenever the app isn't running. The `inkpane-mcp` inside the Inkpane app (`Inkpane.app/Contents/Helpers/inkpane-mcp`) does this by default; `INKPANE_MCP_REQUIRE_APP=0` lets it capture standalone:
 
 ```bash
 claude mcp add inkpane -- /absolute/path/to/inkpane-mcp --require-app
@@ -411,13 +412,15 @@ claude mcp add inkpane -- /absolute/path/to/inkpane-mcp --require-app
 
 What this protects against: an agent that only uses MCP tools sees your screen only after you said yes, never sees excluded apps, and can't silently look. It is not a sandbox: `inkpane-mcp` runs as you, and an agent that can run arbitrary shell commands could take a screenshot some other way (for example with `screencapture`) if its terminal has Screen Recording permission.
 
+**Always Allow** is remembered for the agent's name, the app it runs in and the code signature of the program that launched `inkpane-mcp`, so another program doesn't get in just by using an allowed agent's name. It is not proof of who is asking: a program running as you can imitate how an allowed agent launches `inkpane-mcp`, and agents run by an interpreter (`node`, `python`) share the interpreter's signature with every other script it runs. After a **Deny** or an unanswered prompt the app doesn't ask again for a minute; the tool's error says when to try again.
+
 ## Configuration
 
 | Environment variable | |
 |---|---|
 | `INKPANE_MCP_OUTPUT_DIR` | Where captures are saved. Default: `$TMPDIR/inkpane-mcp`. |
 | `INKPANE_APP_DIR` | Folder holding the Inkpane app's `agent.sock` and `agent.token`, and the `--http` token `mcp-http.token`. Default: `~/Library/Application Support/app.inkpane.Inkpane` (for the `inkpane-mcp` inside an Inkpane app, that app's own folder, e.g. `app.inkpane.Inkpane.debug` for a development build). |
-| `INKPANE_MCP_REQUIRE_APP` | `1` does the same as `--require-app`: screen reads fail unless the Inkpane app is running. |
+| `INKPANE_MCP_REQUIRE_APP` | `1` does the same as `--require-app`: screen reads fail unless the Inkpane app is running. `0` allows standalone screen reads. Unset, the copy inside the Inkpane app requires the app and other builds don't. |
 | `INKPANE_MCP_EXCLUDE_APPS` | Comma-separated bundle ids to leave out of captures and window lists when the app is **not** running (e.g. `com.1password.1password,com.tinyspeck.slackmacgap`). With the app running, its own list applies. |
 
 ## Talking to the Inkpane app

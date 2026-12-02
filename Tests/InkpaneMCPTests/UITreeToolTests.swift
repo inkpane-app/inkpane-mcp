@@ -154,6 +154,17 @@ final class FakeUITreeReader: @unchecked Sendable {
         #expect(parsed?.target == .frontmost)
     }
 
+    /// AX frames come from other apps unchecked; `Int(_:)` used to trap on these.
+    @Test func outlineSurvivesNonFiniteAndHugeFrames() {
+        var node = UINode(role: "AXGroup")
+        node.frame = Rect(x: .infinity, y: -.infinity, width: .nan, height: 1e300)
+        #expect(UITreeOutline.line(node) == "- AXGroup @inf,-inf nanx1e+300")
+        node.frame = Rect(x: 9.3e18, y: -12.25, width: 1e15, height: 999_999_999_999_999)
+        #expect(UITreeOutline.line(node) == "- AXGroup @9.3e+18,-12.2 1000000000000000.0x999999999999999")
+        let tree = UITreeResult(window: Self.window, root: node, nodeCount: 1, truncated: false, limitsHit: [], privacy: PrivacyReport(), secureFields: 0)
+        #expect(UITreeOutline.render(tree).hasPrefix("- AXGroup @"))
+    }
+
     @Test func accessibilityErrorNamesTheHostApp() {
         let message = InkpaneError.accessibilityPermissionDenied(hostApp: HostApp(name: "iTerm2", bundlePath: "/Applications/iTerm.app", bundleID: nil))
             .localizedDescription

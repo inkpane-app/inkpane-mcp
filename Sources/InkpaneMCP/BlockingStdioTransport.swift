@@ -17,15 +17,25 @@ import MCP
 public actor BlockingStdioTransport: Transport {
     public nonisolated let logger: Logger
 
+    /// Longest line (message) accepted, in bytes. The HTTP transport caps bodies at 8 MB; a line
+    /// gets some headroom on top. Without a cap a client that never sends `\n` grows the buffer
+    /// until the process runs out of memory.
+    public static let defaultMaxLineBytes = 16 * 1024 * 1024
+
     private let input: Int32
     private let output: Int32
+    private let maxLineBytes: Int
     private var isConnected = false
     private let messages: AsyncThrowingStream<Data, Swift.Error>
     private let continuation: AsyncThrowingStream<Data, Swift.Error>.Continuation
 
-    public init(input: Int32 = STDIN_FILENO, output: Int32 = STDOUT_FILENO, logger: Logger? = nil) {
+    public init(
+        input: Int32 = STDIN_FILENO, output: Int32 = STDOUT_FILENO, maxLineBytes: Int = BlockingStdioTransport.defaultMaxLineBytes,
+        logger: Logger? = nil
+    ) {
         self.input = input
         self.output = output
+        self.maxLineBytes = max(1, maxLineBytes)
         self.logger = logger ?? Logger(label: "inkpane.transport.stdio", factory: { _ in SwiftLogNoOpLogHandler() })
         (messages, continuation) = AsyncThrowingStream.makeStream()
     }
@@ -33,9 +43,13 @@ public actor BlockingStdioTransport: Transport {
     public func connect() async throws {
         guard !isConnected else { return }
         isConnected = true
-        let input = input, continuation = continuation, logger = logger
-        let reader = Thread {
-            Self.readLines(from: input, into: continuation, logger: logger)
+        let input = input, continuation = continuation, logger = logger, maxLineBytes = maxLineBytes
+        let reader = Thread { [weak self] in
+            Self.readLines(from: input, into: continuation, maxLineBytes: maxLineBytes, logger: logger) {
+                // Replied through the actor so it never interleaves with another response's bytes.
+                guard let self else { return }
+                Task { try? await self.send(Self.oversizedLineError(limit: maxLineBytes)) }
+            }
         }
         reader.name = "inkpane-mcp stdin"
         reader.stackSize = 256 * 1024
@@ -73,23 +87,59 @@ public actor BlockingStdioTransport: Transport {
 
     public func receive() -> AsyncThrowingStream<Data, Swift.Error> { messages }
 
+    /// The JSON-RPC parse error (-32700, `id` null since the request was never read) sent for a
+    /// line longer than `limit`. Malformed JSON gets the same code from the server.
+    static func oversizedLineError(limit: Int) -> Data {
+        Data(#"{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: message longer than \#(limit) bytes"}}"#.utf8)
+    }
+
     /// Runs on the reader thread until end of file or a read error.
-    private static func readLines(
-        from fd: Int32, into continuation: AsyncThrowingStream<Data, Swift.Error>.Continuation, logger: Logger
+    ///
+    /// Bytes already searched for `\n` are not searched again on the next read (a long line
+    /// arriving in 64 KB reads was otherwise rescanned from its start each time, quadratic in
+    /// its length). A line longer than `maxLineBytes` is dropped up to its newline and reported
+    /// through `oversized`; the lines after it are read as usual.
+    static func readLines(
+        from fd: Int32, into continuation: AsyncThrowingStream<Data, Swift.Error>.Continuation, maxLineBytes: Int,
+        logger: Logger, oversized: () -> Void
     ) {
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         var pending = Data()
+        var scanned = 0  // leading bytes of `pending` known to hold no newline
+        var discarding = false  // dropping the rest of an over-long line
+        func reject() {
+            logger.error("Message longer than the limit dropped", metadata: ["limit": "\(maxLineBytes)"])
+            oversized()
+        }
         while true {
             let count = buffer.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
             if count > 0 {
                 pending.append(contentsOf: buffer[..<count])
                 var start = pending.startIndex
-                while let newline = pending[start...].firstIndex(of: 0x0A) {
+                var from = start + scanned
+                while let newline = pending[from...].firstIndex(of: 0x0A) {
                     let message = pending[start..<newline]
+                    if discarding {
+                        discarding = false
+                    } else if message.count > maxLineBytes {
+                        reject()
+                    } else if !message.isEmpty {
+                        continuation.yield(Data(message))
+                    }
                     start = newline + 1
-                    if !message.isEmpty { continuation.yield(Data(message)) }
+                    from = start
                 }
-                pending = Data(pending[start...])
+                // What is left (from `start` on) holds no newline.
+                if discarding {
+                    pending.removeAll(keepingCapacity: true)
+                } else if pending.endIndex - start > maxLineBytes {
+                    reject()
+                    discarding = true
+                    pending.removeAll(keepingCapacity: true)
+                } else if start != pending.startIndex {
+                    pending = Data(pending[start...])
+                }
+                scanned = pending.count
             } else if count == 0 {
                 logger.notice("EOF received")
                 break

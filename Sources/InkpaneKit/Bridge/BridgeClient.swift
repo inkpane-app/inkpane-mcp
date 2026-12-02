@@ -125,9 +125,7 @@ public struct BridgeClient: Sendable {
             return try await send(method, params, as: type, timeout: timeout)
         } catch BridgeClientError.remote(let error) where error.code == .authorizationRequired {
             let answer = try await authorize(AuthorizeParams(tool: tool ?? method.rawValue))
-            guard answer.decision.isAllowed else {
-                throw BridgeClientError.remote(BridgeErrorPayload(.denied, "The user did not allow this agent to use Inkpane."))
-            }
+            guard answer.decision.isAllowed else { throw BridgeClientError.remote(answer.refusal) }
             return try await send(method, params, as: type, timeout: timeout)
         }
     }

@@ -12,7 +12,8 @@ import InkpaneKit
 //   then captures under that policy. When the app refuses (the user denied the agent, or the
 //   target app is excluded), the refusal is final: there is no local retry.
 // * Nothing is listening (or the app predates these methods): this process captures by itself,
-//   exactly as without the app, unless `--require-app` / `INKPANE_MCP_REQUIRE_APP=1` is set,
+//   exactly as without the app, unless `--require-app` / `INKPANE_MCP_REQUIRE_APP=1` is set
+//   or this is the `inkpane-mcp` inside an Inkpane app (see `AppRequirement.fromEnvironment`),
 //   in which case the tools fail with an explanation.
 
 /// Whether screen reads may run without the Inkpane app.
@@ -24,10 +25,17 @@ public enum AppRequirement: String, Sendable, Equatable {
 
     public static let environmentKey = "INKPANE_MCP_REQUIRE_APP"
 
-    public static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> AppRequirement {
+    /// `INKPANE_MCP_REQUIRE_APP`: `1` requires the app, `0` allows standalone. Unset, the
+    /// `inkpane-mcp` inside an Inkpane app requires it: whoever set up that copy has the app,
+    /// and falling back to standalone when it isn't running (quit, or its socket unreachable)
+    /// would silently skip its permission prompt, exclusions and redaction.
+    public static func fromEnvironment(
+        _ environment: [String: String] = ProcessInfo.processInfo.environment, insideApp: Bool = BridgeLocation.runsInsideApp
+    ) -> AppRequirement {
         switch environment[environmentKey]?.lowercased() {
         case "1", "true", "yes", "on": .required
-        default: .optional
+        case "0", "false", "no", "off": .optional
+        default: insideApp ? .required : .optional
         }
     }
 }

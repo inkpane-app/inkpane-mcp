@@ -38,6 +38,28 @@ import Testing
         close(input.read); close(output.read); close(output.write)
     }
 
+    @Test func dropsAnOverlongLineWithAParseErrorAndKeepsReading() async throws {
+        let input = Pipe(), output = Pipe()
+        let transport = BlockingStdioTransport(input: input.read, output: output.write, maxLineBytes: 10)
+        try await transport.connect()
+        let messages = Task { try await collect(await transport.receive()) }
+        input.send("{\"a\":12}\n0123456")  // first line fits exactly (8 bytes ≤ 10)
+        try await Task.sleep(for: .milliseconds(50))
+        input.send("789abcdef")  // the unterminated tail passes the limit across reads...
+        try await Task.sleep(for: .milliseconds(50))
+        input.send("still the same line\n{\"b\":2}\n0123456789ab\n{\"c\":3}\n")  // ...and one over it within a read
+        close(input.write)
+        #expect(try await messages.value == ["{\"a\":12}", "{\"b\":2}", "{\"c\":3}"])
+        try await Task.sleep(for: .milliseconds(50))  // the error replies go out through the actor
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        let count = Darwin.read(output.read, &buffer, buffer.count)
+        let replies = String(decoding: buffer[..<max(count, 0)], as: UTF8.self).split(separator: "\n")
+        #expect(replies.count == 2)
+        #expect(replies.allSatisfy { $0.contains("\"code\":-32700") && $0.contains("\"id\":null") })
+        await transport.disconnect()
+        close(input.read); close(output.read); close(output.write)
+    }
+
     @Test func waitsInsteadOfFailingOnANonBlockingDescriptor() async throws {
         let input = Pipe(), output = Pipe()
         _ = fcntl(input.read, F_SETFL, fcntl(input.read, F_GETFL) | O_NONBLOCK)

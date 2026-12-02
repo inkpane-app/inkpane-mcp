@@ -246,6 +246,8 @@ extension InkpaneTools {
         switch source {
         case .file(let path):
             let url = URL(fileURLWithPath: path)
+            // Before looking at the path: an agent the user refused doesn't learn which files exist.
+            try await checkImageFile(url, tool: ToolCatalog.diffScreenshots)
             guard FileManager.default.fileExists(atPath: url.path) else { throw ArgumentError("\(role): no file at \(url.path).") }
             return DiffImage(image: try ImageUtilities.loadImage(at: url), source: url.lastPathComponent, path: url.path)
         case .asset(let id):

@@ -249,13 +249,28 @@ public struct ScreenCapturer: Sendable {
         return config
     }
 
+    /// Through the completion-handler API, like `Screenshot`: when the process can't actually
+    /// capture, ScreenCaptureKit can call back with neither content nor an error, and the `async`
+    /// variant's bridge traps on that instead of throwing.
     private func shareableContent(onScreenWindowsOnly: Bool = false) async throws -> SCShareableContent {
         do {
-            return try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: onScreenWindowsOnly)
+            return try await withCheckedThrowingContinuation { continuation in
+                SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: onScreenWindowsOnly) { content, error in
+                    if let content {
+                        continuation.resume(returning: content)
+                    } else {
+                        continuation.resume(throwing: error ?? InkpaneError.captureFailed(Self.noShareableContent))
+                    }
+                }
+            }
+        } catch let error as InkpaneError {
+            throw error
         } catch {
             throw Self.mapError(error)
         }
     }
+
+    static let noShareableContent = "ScreenCaptureKit returned no shareable content; this process may not be allowed to record the screen."
 
     private func screenshot(filter: SCContentFilter, configuration: SCStreamConfiguration) async throws -> CGImage {
         do {

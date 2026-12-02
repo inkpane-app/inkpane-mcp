@@ -23,7 +23,8 @@ let usage = """
       INKPANE_MCP_OUTPUT_DIR    Where captures are saved (default: $TMPDIR/inkpane-mcp).
       INKPANE_APP_DIR           Where the Inkpane app's socket and token are
                                   (default: ~/Library/Application Support/app.inkpane.Inkpane).
-      INKPANE_MCP_REQUIRE_APP   1 does the same as --require-app.
+      INKPANE_MCP_REQUIRE_APP   1 does the same as --require-app; 0 allows standalone screen reads.
+                                The inkpane-mcp inside the Inkpane app requires the app unless 0.
       INKPANE_MCP_EXCLUDE_APPS  Comma-separated bundle ids to leave out of captures and window
                                   lists when the app isn't running (the app's own list applies
                                   when it is).
@@ -71,7 +72,7 @@ case "--check":
         print("Inkpane app: not available. \(error.localizedDescription)")
         print("  (annotate_screen, clear_annotations, wait_for_user_annotation and screen://assets need it.)")
         if requirement == .required {
-            print("  --require-app / INKPANE_MCP_REQUIRE_APP is set, so screen reads will fail until the app runs.")
+            print("  Screen reads will fail until the app runs (--require-app, INKPANE_MCP_REQUIRE_APP=1, or the copy inside the app).")
         } else {
             print("  Screen reads run standalone: no permission prompt, exclusion list or redaction from the app.")
         }

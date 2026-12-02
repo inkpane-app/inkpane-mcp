@@ -32,6 +32,14 @@ import Testing
         return try! ImageUtilities.pngData(context.makeImage()!).base64EncodedString()
     }
 
+    @Test func theCopyInsideTheAppRequiresItUnlessToldOtherwise() {
+        #expect(AppRequirement.fromEnvironment([:], insideApp: false) == .optional)
+        #expect(AppRequirement.fromEnvironment([:], insideApp: true) == .required)
+        #expect(AppRequirement.fromEnvironment([AppRequirement.environmentKey: "0"], insideApp: true) == .optional)
+        #expect(AppRequirement.fromEnvironment([AppRequirement.environmentKey: "1"], insideApp: false) == .required)
+        #expect(!BridgeLocation.runsInsideApp, "the test runner isn't an Inkpane app")
+    }
+
     @Test func listWindowsGoesThroughTheAppAndSaysWhatWasHidden() async throws {
         let app = try FakeApp { method, _ in
             FakeApp.success(ListWindowsResult(screenRecordingPermission: true, displays: [], frontmostWindowId: 9, windows: [Self.window(9)], hiddenCount: 2))

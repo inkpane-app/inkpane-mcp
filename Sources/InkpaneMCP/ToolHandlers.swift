@@ -136,8 +136,9 @@ public struct InkpaneTools: Sendable {
 
         switch request.source {
         case .image(let imagePath):
-            // A file the agent already has: no screen is read, so the app isn't involved.
+            // A file the agent already has: no screen is read, but the app still decides who may.
             let url = URL(fileURLWithPath: imagePath)
+            try await checkImageFile(url, tool: ToolCatalog.readScreenOCR)
             let image = try ImageUtilities.loadImage(at: url)
             path = url.path
             source = "image \(url.path)"

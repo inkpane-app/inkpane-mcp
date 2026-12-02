@@ -231,10 +231,17 @@ enum UITreeOutline {
         if node.secure == true { flags.append("password, value withheld") }
         if !flags.isEmpty { parts.append("[" + flags.joined(separator: ", ") + "]") }
         if let frame = node.frame {
-            func n(_ v: Double) -> String { v.rounded() == v ? String(Int(v)) : String(format: "%.1f", v) }
-            parts.append("@\(n(frame.x)),\(n(frame.y)) \(n(frame.width))x\(n(frame.height))")
+            parts.append("@\(coordinate(frame.x)),\(coordinate(frame.y)) \(coordinate(frame.width))x\(coordinate(frame.height))")
         }
         if let omitted = node.omittedChildren { parts.append("(+\(omitted) not read)") }
         return "- " + parts.joined(separator: " ")
+    }
+
+    /// A frame component for the outline. AX frames come unchecked from other apps, so they can
+    /// be infinite, NaN or too large for `Int` (whose initializer traps on those).
+    static func coordinate(_ v: Double) -> String {
+        guard v.isFinite else { return v.isNaN ? "nan" : (v < 0 ? "-inf" : "inf") }
+        if v.rounded() == v, abs(v) < 1e15 { return String(Int(v)) }
+        return abs(v) < 1e15 ? String(format: "%.1f", v) : String(v)
     }
 }
